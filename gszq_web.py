@@ -1,4 +1,5 @@
 import json,os,base64,time,random,re
+import logging
 import uuid
 import hashlib
 import base64
@@ -20,6 +21,18 @@ def load_config():#加载配置文件
 
     conf.read(path,encoding="utf-8")
     return conf
+
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler("gszq.log", encoding="utf-8")
+    ],
+    force = True
+)
+
 
 # ===================== 【固定配置：已帮你填好】 =====================
 conf=load_config()#读取配置文件
@@ -365,25 +378,30 @@ def keep_alive():
     while True:
         now=time.strftime("%Y-%m-%d %H:%M:%S")
         try:
-            print('当前时间：',now)
+#            print('当前时间：',now)
             count+=1
             response = requests.post(url, headers=HEADERS, data=post_data)
-            print('count:',count)
-            print("状态码:", response.status_code)
-            print("返回内容:", response.text)
+#            print('count:',count)
+#            print("状态码:", response.status_code)
+            logging.info(f"正常运行，状态码: {response.status_code}, 次数：{count}")
+#:            print("返回内容:", response.text)
             time.sleep(random.randint(120,180))#3-4分钟内随机
             flag=0#如果运行成功，重置为0
         except:
             flag=flag+1
-            print(f'当前时间：{now},正在尝试{flag}/40')
+            logging.warning("正在尝试{flag}/40")
+#            print(f'当前时间：{now},正在尝试{flag}/40')
             if flag==3:
-                print(f'Caution: Three times failed at {now}')
+                logging.warning('Caution: Three times failed!')
+#                print(f'Caution: Three times failed at {now}')
                 notify('post','GSZQ status_Caution',f'Caution: Three times failed at {now}')
             elif flag==10:
-                print(f'Caution: Ten times failed at {now}')
+                logging.warning('Caution: Ten times failed!')
+#                print(f'Caution: Ten times failed at {now}')
                 notify('post','GSZQ status_Warning',f'Caution: Ten times failed at {now}')
             elif flag==40:
-                print(f'server stopped at {now}')
+                logging.warning('server stopped!!!')
+#                print(f'server stopped at {now}')
                 notify('post',' status_Error',f'server stopped at {now}')
                 break
 

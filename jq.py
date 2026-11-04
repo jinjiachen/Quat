@@ -255,7 +255,7 @@ def identify_gap(yz,qk):
     tl=max_loc
     br=(tl[0]+tw,tl[1]+th)
     cv2.rectangle(yz_img,tl,br,(0,0,255),2)
-    print(dirname)
+#    print(dirname)
     cv2.imwrite('.\out1.jpg',yz_canny)
     cv2.imwrite('.\out2.jpg',qk_canny)
     cv2.imwrite('.\out3.jpg',yz_img)
@@ -269,7 +269,7 @@ def picture_mark(pic):
     pic(str):图片路径
     '''
     img=cv2.imread(pic)#加载验证图片
-    print(img.shape)
+#    print(img.shape)
     if os.name=='nt':
         pt1=(650,130)
         pt2=(1270,590)

@@ -320,6 +320,86 @@ def sync_jq(file_path,ptf='NO'):
                     print(f'正在买入股票{code},价格:{price},数量:{num}')
 
 
+###按比例同步jq组合的持仓
+def Msync_jq(file_path, portion = 1.0, ptf='NO'):
+    '''
+    file_path(str):jq持仓信息的文件路径
+    portion(float):比例系数，默认为1,和文件中数量保持一致
+    '''
+    #读取文件内容
+    with open(file_path,'r') as f:
+        res=f.readlines()#按行读取文件中的内容，每一行为一个字符串，返回以字符串为元素的列表
+        f.close()
+
+    #提取文件中的股票和数量信息
+    codes_jq=[]
+    nums_jq=[]
+    for line in res:
+        code_jq=re.search(r'\d{6}.XSH[GE]',line).group()#用正则提取股票代码
+        num_jq=re.search(r'-?\d+股',line).group()
+        num_jq=num_jq.replace('股','')
+        num_jq_int=int(num_jq)#转化为整数
+        num_jq_int=num_jq_int*portion//100*100#股票数量按比例调整后转化成100的整数倍
+        num_jq=max(num_jq_int,100)#最小100股
+        if 'XSHE' in code_jq:
+            code_jq=code_jq[:6]+'.SZ'#转换成tushare,hb代码
+        elif 'XSHG' in code_jq:
+            code_jq=code_jq[:6]+'.SH'#转换成tushare,hb代码
+        codes_jq.append(code_jq)
+        nums_jq.append(num_jq)
+        if ptf=='YES':
+            print(f'从文件中提取的股票:{code_jq},对应的数量:{num_jq}')
+
+    #获取持仓信息，和文件内容进行比对
+    positions=get_positions()#获取持仓
+    final_num=[]
+    for code,num in zip(codes_jq,nums_jq):
+        amount=None#数量初始化为空
+        for pos in positions:
+            if code[:6]==pos[0]:#比较股票代码，判断是否有持仓pos[0]为股票代码
+                #amount=int(num)-int(pos[6])#如果有持仓,比较jq和hb的数量差pos[6]为可卖股票数量,pos[5]为持有数量
+                amount=int(num)-int(pos[3])#如果有持仓,比较jq和hb的数量差,pos[3]为持有数量
+                break
+        if amount==None:
+            final_num.append(num)
+        else:
+            final_num.append(amount)
+    if ptf=='YES':
+        for code,num in zip(codes_jq,final_num):
+            print(f'比较后的股票:{code},数量:{num}')
+
+    #实际交易
+    slip_pct=0.01#滑点百分比
+    slip=0.95#固定滑点
+    quotation=easyquotation.use('sina')
+    act=input('按任意键推出，Y/y继续下单！！！')
+    if act=='Y' or act== 'y':
+        #先卖出
+        for code,num in zip(codes_jq,final_num):
+            stock_info=quotation.real(code[:6])#查询股票的价格信息,easyquotation查股票只要6位数字
+            now=stock_info[code[:6]]['now']#当前价格
+            if num==0:
+                if ptf=='YES':
+                    print(f'{code}数量为0，不做买卖')
+            elif '-' in str(num):#卖出
+                num=abs(num)
+                price=now*(1-slip_pct)#卖出价比当前价低，便于卖出
+                price=round(price,2)
+                order('sell',code,price,num)
+                if ptf=='YES':
+                    print(f'正在卖出股票{code},价格:{price},数量:{num}')
+
+        #再买入
+        for code,num in zip(codes_jq,final_num):
+            stock_info=quotation.real(code[:6])#查询股票的价格信息,easyquotation查股票只要6位数字
+            now=stock_info[code[:6]]['now']#当前价格
+            if '-' not in str(num):#买入
+                price=now*(1+slip_pct)#买入价比当前价高，便于买入
+                price=round(price,2)
+                order('buy',code,price,num)
+                if ptf=='YES':
+                    print(f'正在买入股票{code},价格:{price},数量:{num}')
+
 
 ###获取持仓
 def get_positions(ptf='NO'):
@@ -407,7 +487,7 @@ def keep_alive():
 
 ###菜单
 def Menu():
-    choice=input('ap:acount & position\npos:position\nlscj:历史成交\njrcj:今日成交\nact.帐户信息\njrwt:今日委托\nlswt:历史委托\nt:做T\nbuys:按照文件列表买入一组股票\nsells:按照文件列表卖出一组股票\nsync:同步jq组合\ncs:检查状态\nMbuys:根据文件列表按比例买入\nMsells:根据文件列表按比例卖出')
+    choice=input('ap:acount & position\npos:position\nlscj:历史成交\njrcj:今日成交\nact.帐户信息\njrwt:今日委托\nlswt:历史委托\nt:做T\nbuys:按照文件列表买入一组股票\nsells:按照文件列表卖出一组股票\nsync:同步jq组合\ncs:检查状态\nMbuys:根据文件列表按比例买入\nMsells:根据文件列表按比例卖出\nMsync:按比例同步jq组')
     if choice=='ap':
         pass
     elif choice=='pos':
@@ -552,6 +632,13 @@ def Menu():
             file_path=file_path.replace('\' ','')
             file_path=file_path.replace('\'','')
         sync_jq(file_path,'YES')
+    elif choice=='Msync':
+        file_path=input('请输入文件路径:')
+        portion=input('请输入调整的比例系数:')
+        if os.name=='posix':
+            file_path=file_path.replace('\' ','')
+            file_path=file_path.replace('\'','')
+        Msync_jq(file_path, float(portion),'YES')
     elif choice=='cs':
         keep_alive()
     elif choice=='gd':
